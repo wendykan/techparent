@@ -86,10 +86,12 @@ def parse_pdf_locally(date, meet_name, pdf_content):
         re.IGNORECASE
     )
     # Match relay headers like: "Strawberry Seals C  1:46.84SRBY4 1:50.08"
-    # Match relay headers like: "Strawberry Seals C  1:46.84SRBY4 1:50.08"
+    # Some PDFs (e.g. Jun 6) print relay headers without a seed time:
+    # "Strawberry Seals A  2:55.56SRBY5". Seed is optional, so require the team
+    # letter to be a separate capital A-D and the time to have minutes, to avoid
+    # matching individual swimmers whose name ends in a-d.
     relay_pattern = re.compile(
-        r"^\s*([A-Za-z\s]+[A-D])\s+([\d:.]+)\s*([A-Z]{2,6})(\d+)\s+([\d:.]+)",
-        re.IGNORECASE
+        r"^\s*([A-Za-z][A-Za-z\s]*\s[A-D])\s+(\d+:\d{2}\.\d{2})\s*([A-Z]{2,6})(\d+)(?:\s+([\d:.]+))?"
     )
     
     current_event = None
@@ -135,7 +137,7 @@ def parse_pdf_locally(date, meet_name, pdf_content):
                 relay_time = rel_match.group(2)
                 relay_team = rel_match.group(3)
                 relay_place = rel_match.group(4)
-                relay_seed = rel_match.group(5)
+                relay_seed = rel_match.group(5) or "NT"
                 
                 last_relay_header = {
                     "team_name": relay_name,
