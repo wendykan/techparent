@@ -11,31 +11,61 @@
   </div>
 </div>
 
-<h3>⏱️ Official Race Log</h3>
-<table style="width: 100%; border-collapse: collapse; text-align: left;">
-  <tr style="border-bottom: 2px solid #333;">
-    <th>Date</th>
-    <th>Event</th>
-    <th>Time</th>
-    <th>Heat</th>
-    <th>Overall</th>
-    <th>PR Delta</th>
-  </tr>
-  {{ range $data.races }}
-  <tr style="border-bottom: 1px solid #ddd;">
-    <td style="padding: 8px 0;">{{ .date }}</td>
-    <td><strong>{{ .event }}</strong><br><small>{{ .meet }}</small></td>
-    <td style="font-family: monospace; font-size: 1.1em;">{{ .time }}{{ if not (in .time ":") }}s{{ end }}</td>
-    <td>#{{ .heat_place }}</td>
-    <td><strong>#{{ .overall_place }}</strong></td>
-    {{ $delta := float .improvement }}
-    {{ if eq $delta 0.0 }}
-    <td style="color: #888;">—</td>
-    {{ else }}
-    <td style="color: {{ if lt $delta 0.0 }}green{{ else }}red{{ end }};">
-      {{ .improvement }}s
-    </td>
+<h3>⏱️ Race Log by Event</h3>
+{{/* Unique event names, so each event gets its own section with its PR. */}}
+{{ $events := slice }}
+{{ range $data.races }}{{ $events = $events | append .event }}{{ end }}
+{{ $events = $events | uniq | sort }}
+{{/* Individual events first, relays last. */}}
+{{ $indiv := slice }}{{ $relays := slice }}
+{{ range $events }}{{ if in . "Relay" }}{{ $relays = $relays | append . }}{{ else }}{{ $indiv = $indiv | append . }}{{ end }}{{ end }}
+{{ $events = $indiv | append $relays }}
+
+{{ range $ev := $events }}
+  {{ $rows := where $data.races "event" $ev }}
+  {{/* Find the PR: fastest valid time (supports "m:ss.xx" and "ss.xx"). */}}
+  {{ $best := 0.0 }}
+  {{ range $rows }}
+    {{ if findRE `^[0-9:.]+$` .time }}
+      {{ $s := 0.0 }}
+      {{ if in .time ":" }}{{ $p := split .time ":" }}{{ $s = add (mul (float (index $p 0)) 60) (float (index $p 1)) }}{{ else }}{{ $s = float .time }}{{ end }}
+      {{ if or (eq $best 0.0) (lt $s $best) }}{{ $best = $s }}{{ end }}
     {{ end }}
-  </tr>
   {{ end }}
-</table>
+
+  <div style="border: 1px solid #ddd; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px;">
+    <h4 style="margin: 0 0 8px 0;">{{ $ev }}</h4>
+    <table style="width: 100%; border-collapse: collapse; text-align: left;">
+      <tr style="border-bottom: 2px solid #333;">
+        <th>Date</th>
+        <th>Meet</th>
+        <th>Time</th>
+        <th>Heat</th>
+        <th>Overall</th>
+        <th>PR Delta</th>
+      </tr>
+      {{ range $rows }}
+      {{ $s := 0.0 }}
+      {{ if findRE `^[0-9:.]+$` .time }}
+        {{ if in .time ":" }}{{ $p := split .time ":" }}{{ $s = add (mul (float (index $p 0)) 60) (float (index $p 1)) }}{{ else }}{{ $s = float .time }}{{ end }}
+      {{ end }}
+      {{ $isPR := and (gt $s 0.0) (eq $s $best) (gt (len $rows) 1) }}
+      <tr style="border-bottom: 1px solid #ddd;{{ if $isPR }} background: #fff8e1;{{ end }}">
+        <td style="padding: 8px 0;">{{ .date }}</td>
+        <td><small>{{ .meet }}</small></td>
+        <td style="font-family: monospace; font-size: 1.1em;">{{ .time }}{{ if not (in .time ":") }}s{{ end }}{{ if $isPR }} ⭐{{ end }}</td>
+        <td>#{{ .heat_place }}</td>
+        <td><strong>#{{ .overall_place }}</strong></td>
+        {{ $delta := float .improvement }}
+        {{ if eq $delta 0.0 }}
+        <td style="color: #888;">—</td>
+        {{ else }}
+        <td style="color: {{ if lt $delta 0.0 }}green{{ else }}red{{ end }};">
+          {{ .improvement }}s
+        </td>
+        {{ end }}
+      </tr>
+      {{ end }}
+    </table>
+  </div>
+{{ end }}
