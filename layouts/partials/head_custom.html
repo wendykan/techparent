@@ -1,0 +1,4 @@
+{{- /* Pages with `noindex: true` in front matter are hidden from search engines. */ -}}
+{{- if .Params.noindex }}
+<meta name="robots" content="noindex, nofollow">
+{{- end }}
