@@ -34,7 +34,37 @@
   {{ end }}
 
   <div style="border: 1px solid #ddd; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px;">
-    <h4 style="margin: 0 0 8px 0;">{{ $ev }}</h4>
+    {{/* Trend sparkline: oldest -> newest, faster times plotted higher. */}}
+    {{ $secs := slice }}{{ $worst := 0.0 }}
+    {{ range sort $rows "date" }}
+      {{ if findRE `^[0-9:.]+$` .time }}
+        {{ $s := 0.0 }}
+        {{ if in .time ":" }}{{ $p := split .time ":" }}{{ $s = add (mul (float (index $p 0)) 60) (float (index $p 1)) }}{{ else }}{{ $s = float .time }}{{ end }}
+        {{ $secs = $secs | append $s }}
+        {{ if gt $s $worst }}{{ $worst = $s }}{{ end }}
+      {{ end }}
+    {{ end }}
+    <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; flex-wrap: wrap;">
+      <h4 style="margin: 0;">{{ $ev }}</h4>
+      {{ if ge (len $secs) 2 }}
+        {{ $w := 160.0 }}{{ $h := 36.0 }}{{ $pad := 4.0 }}
+        {{ $range := sub $worst $best }}{{ if eq $range 0.0 }}{{ $range = 1.0 }}{{ end }}
+        {{ $step := div $w (sub (len $secs) 1) }}
+        {{ $pts := slice }}
+        {{ range $i, $s := $secs }}
+          {{ $x := add $pad (mul $i $step) }}
+          {{ $y := add $pad (mul (div (sub $s $best) $range) (sub $h (mul 2 $pad))) }}
+          {{ $pts = $pts | append (printf "%.1f,%.1f" $x $y) }}
+        {{ end }}
+        {{ $last := index $pts (sub (len $pts) 1) }}
+        {{ $lp := split $last "," }}
+        <svg width="{{ add $w (mul 2 $pad) }}" height="{{ $h }}" viewBox="0 0 {{ add $w (mul 2 $pad) }} {{ $h }}" role="img" aria-label="Time trend, higher is faster">
+          <polyline points="{{ delimit $pts " " }}" fill="none" stroke="#4caf50" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+          {{ range $pts }}{{ $q := split . "," }}<circle cx="{{ index $q 0 }}" cy="{{ index $q 1 }}" r="2.5" fill="#4caf50"/>{{ end }}
+          <circle cx="{{ index $lp 0 }}" cy="{{ index $lp 1 }}" r="4" fill="#2e7d32"/>
+        </svg>
+      {{ end }}
+    </div>
     <table style="width: 100%; border-collapse: collapse; text-align: left;">
       <tr style="border-bottom: 2px solid #333;">
         <th>Date</th>
