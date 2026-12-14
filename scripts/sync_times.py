@@ -38,10 +38,15 @@ def clean_event_name(name):
         return "Mixed 8&UN 100Y Medley Relay"
     if "100Y FREE REL" in name:
         return "Mixed 8&UN 100Y Free Relay"
-    if "25Y FREE" in name:
+    if "25Y FREE" in name.upper():
         return "Boys 8&UN 25Y Freestyle"
-    if "25Y BACK" in name:
+    upper = name.upper()
+    if "25Y BACK" in upper:
         return "Boys 8&UN 25Y Backstroke"
+    if "25Y FLY" in upper or "25Y BUTTERFLY" in upper:
+        return "Boys 8&UN 25Y Butterfly"
+    if "25Y BREAST" in upper:
+        return "Boys 8&UN 25Y Breaststroke"
     return name
 
 def time_to_seconds(t_str):
@@ -366,6 +371,8 @@ if __name__ == "__main__":
                 print(f"Gemini fallback failed: {e}")
                 
         if races:
+            for r in races:
+                r["event"] = clean_event_name(r.get("event", ""))
             all_extracted_races.extend(races)
             
     update_dashboard(all_extracted_races)
