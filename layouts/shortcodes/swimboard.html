@@ -15,15 +15,36 @@
 </style>
 
 {{ $data := .Site.Data.swimming }}
-{{ $progress := mul (div (float $data.ribbon_count) $data.ribbon_goal) 100 }}
+{{/* Milestone goals: always show the next reachable target instead of 1,000. */}}
+{{ $count := int $data.ribbon_count }}
+{{ $milestones := slice 25 50 100 250 500 1000 }}
+{{ $goal := 0 }}
+{{ range $milestones }}{{ if and (eq $goal 0) (lt $count .) }}{{ $goal = . }}{{ end }}{{ end }}
+{{ $done := eq $goal 0 }}
+{{ if $done }}{{ $goal = 1000 }}{{ end }}
+{{ $progress := mul (div (float $count) $goal) 100 }}
 {{ if gt $progress 100 }}{{ $progress = 100 }}{{ end }}
 
 <div class="sb-card" style="background: #f4f4f9; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
-  <h2 style="margin-top: 0;">🎀 The Quest for 1,000 Ribbons</h2>
+  <h2 style="margin-top: 0;">🎀 Ribbon Quest</h2>
+  <div style="margin-bottom: 10px;">
+    {{ range $milestones }}
+      {{ if ge $count . }}
+      <span style="display: inline-block; margin: 0 6px 6px 0; padding: 2px 10px; border-radius: 12px; background: #4caf50; color: white; font-size: 0.85em;">✓ {{ . }}</span>
+      {{ else if eq . $goal }}
+      <span style="display: inline-block; margin: 0 6px 6px 0; padding: 1px 9px; border-radius: 12px; border: 1px solid #4caf50; color: #2e7d32; font-size: 0.85em; font-weight: bold;">{{ . }}</span>
+      {{ else }}
+      <span style="display: inline-block; margin: 0 6px 6px 0; padding: 2px 10px; border-radius: 12px; background: #e0e0e0; color: #888; font-size: 0.85em;">{{ . }}</span>
+      {{ end }}
+    {{ end }}
+  </div>
   <div style="background: #ddd; border-radius: 20px; width: 100%; height: 30px; overflow: hidden;">
     <div style="background: #4caf50; width: {{ $progress }}%; height: 100%;"></div>
   </div>
-  <div class="sb-progress-label">{{ $data.ribbon_count }} / {{ $data.ribbon_goal }}</div>
+  <div class="sb-progress-label">
+    {{ if $done }}{{ $count }} ribbons — all milestones reached! 🏆
+    {{ else }}{{ $count }} / {{ $goal }} · {{ sub $goal $count }} more to go!{{ end }}
+  </div>
 </div>
 
 <h3>⏱️ Race Log by Event</h3>
