@@ -1,8 +1,28 @@
 {
   "athlete": "Remy",
-  "ribbon_count": 15,
+  "ribbon_count": 17,
   "ribbon_goal": 1000,
   "races": [
+    {
+      "date": "2026-11-21",
+      "meet": "Thankswimming Classic (Fort Bragg)",
+      "event": "Boys 8&UN 50Y Freestyle",
+      "time": "46.87",
+      "heat_place": "1",
+      "overall_place": "?",
+      "improvement": "0.00",
+      "video_url": ""
+    },
+    {
+      "date": "2026-11-21",
+      "meet": "Thankswimming Classic (Fort Bragg)",
+      "event": "Boys 8&UN 25Y Backstroke",
+      "time": "26.25",
+      "heat_place": "6",
+      "overall_place": "?",
+      "improvement": "0.00",
+      "video_url": ""
+    },
     {
       "date": "2026-06-06",
       "meet": "Strawberry Seals @ Sleepy Hollow Sea Lions",
