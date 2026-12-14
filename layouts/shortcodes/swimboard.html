@@ -1,14 +1,29 @@
+<style>
+  .sb-table-wrap { overflow-x: auto; }
+  .sb-table { width: 100%; border-collapse: collapse; text-align: left; }
+  .sb-date-short { display: none; }
+  .sb-progress-label { text-align: right; font-weight: bold; margin-top: 6px; }
+  @media (max-width: 600px) {
+    .sb-card { padding: 10px 10px !important; }
+    .sb-table { font-size: 0.85em; }
+    .sb-table td, .sb-table th { padding: 6px 4px !important; }
+    .sb-heat { display: none; }
+    .sb-date-full { display: none; }
+    .sb-date-short { display: inline; white-space: nowrap; }
+    .sb-time { font-size: 1em !important; white-space: nowrap; }
+  }
+</style>
+
 {{ $data := .Site.Data.swimming }}
 {{ $progress := mul (div (float $data.ribbon_count) $data.ribbon_goal) 100 }}
 {{ if gt $progress 100 }}{{ $progress = 100 }}{{ end }}
 
-<div style="background: #f4f4f9; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
+<div class="sb-card" style="background: #f4f4f9; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
   <h2 style="margin-top: 0;">🎀 The Quest for 1,000 Ribbons</h2>
   <div style="background: #ddd; border-radius: 20px; width: 100%; height: 30px; overflow: hidden;">
-    <div style="background: #4caf50; width: {{ $progress }}%; height: 100%; display: flex; align-items: center; justify-content: center; color: white; font-weight: bold;">
-      {{ $data.ribbon_count }} / {{ $data.ribbon_goal }}
-    </div>
+    <div style="background: #4caf50; width: {{ $progress }}%; height: 100%;"></div>
   </div>
+  <div class="sb-progress-label">{{ $data.ribbon_count }} / {{ $data.ribbon_goal }}</div>
 </div>
 
 <h3>⏱️ Race Log by Event</h3>
@@ -33,7 +48,7 @@
     {{ end }}
   {{ end }}
 
-  <div style="border: 1px solid #ddd; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px;">
+  <div class="sb-card" style="border: 1px solid #ddd; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px;">
     {{/* Trend sparkline: oldest -> newest, faster times plotted higher. */}}
     {{ $secs := slice }}{{ $worst := 0.0 }}
     {{ range sort $rows "date" }}
@@ -65,12 +80,13 @@
         </svg>
       {{ end }}
     </div>
-    <table style="width: 100%; border-collapse: collapse; text-align: left;">
+    <div class="sb-table-wrap">
+    <table class="sb-table">
       <tr style="border-bottom: 2px solid #333;">
         <th>Date</th>
         <th>Meet</th>
         <th>Time</th>
-        <th>Heat</th>
+        <th class="sb-heat">Heat</th>
         <th>Overall</th>
         <th>PR Delta</th>
       </tr>
@@ -81,10 +97,10 @@
       {{ end }}
       {{ $isPR := and (gt $s 0.0) (eq $s $best) (gt (len $rows) 1) }}
       <tr style="border-bottom: 1px solid #ddd;{{ if $isPR }} background: #fff8e1;{{ end }}">
-        <td style="padding: 8px 0;">{{ .date }}</td>
+        <td style="padding: 8px 0;"><span class="sb-date-full">{{ .date }}</span><span class="sb-date-short">{{ time.Format "Jan 2" .date }}</span></td>
         <td><small>{{ .meet }}</small>{{ with .video_url }} <a href="{{ . }}" target="_blank" rel="noopener" title="Watch race video">🎥</a>{{ end }}</td>
-        <td style="font-family: monospace; font-size: 1.1em;">{{ .time }}{{ if not (in .time ":") }}s{{ end }}{{ if $isPR }} ⭐{{ end }}</td>
-        <td>#{{ .heat_place }}</td>
+        <td class="sb-time" style="font-family: monospace; font-size: 1.1em;">{{ .time }}{{ if not (in .time ":") }}s{{ end }}{{ if $isPR }} ⭐{{ end }}</td>
+        <td class="sb-heat">#{{ .heat_place }}</td>
         <td><strong>#{{ .overall_place }}</strong></td>
         {{ $delta := float .improvement }}
         {{ if eq $delta 0.0 }}
@@ -97,5 +113,6 @@
       </tr>
       {{ end }}
     </table>
+    </div>
   </div>
 {{ end }}
