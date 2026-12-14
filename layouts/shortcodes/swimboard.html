@@ -3,11 +3,13 @@
   .sb-table { width: 100%; border-collapse: collapse; text-align: left; }
   .sb-date-short { display: none; }
   .sb-progress-label { text-align: right; font-weight: bold; margin-top: 6px; }
+  .sb-dist { display: inline-block; font-size: 0.75em; padding: 0 6px; margin-right: 4px; border-radius: 8px; background: #e3f2fd; color: #1565c0; font-family: sans-serif; vertical-align: middle; }
+  .sb-pace { font-family: monospace; color: #555; }
   @media (max-width: 600px) {
     .sb-card { padding: 10px 10px !important; }
     .sb-table { font-size: 0.85em; }
     .sb-table td, .sb-table th { padding: 6px 4px !important; }
-    .sb-heat { display: none; }
+    .sb-heat, .sb-delta { display: none; }
     .sb-date-full { display: none; }
     .sb-date-short { display: inline; white-space: nowrap; }
     .sb-time { font-size: 1em !important; white-space: nowrap; }
@@ -47,54 +49,76 @@
   </div>
 </div>
 
-<h3>⏱️ Race Log by Event</h3>
-{{/* Unique event names, so each event gets its own section with its PR. */}}
-{{ $events := slice }}
-{{ range $data.races }}{{ $events = $events | append .event }}{{ end }}
-{{ $events = $events | uniq | sort }}
-{{/* Individual events first, relays last. */}}
-{{ $indiv := slice }}{{ $relays := slice }}
-{{ range $events }}{{ if in . "Relay" }}{{ $relays = $relays | append . }}{{ else }}{{ $indiv = $indiv | append . }}{{ end }}{{ end }}
-{{ $events = $indiv | append $relays }}
+<h3>⏱️ Race Log by Stroke</h3>
+<p style="margin-top: -6px; color: #666; font-size: 0.9em;">"Avg /25" = time ÷ (distance ÷ 25), so 25Y and 50Y swims can be compared. It's an average pace, not an official 25Y time.</p>
+{{/* Group key: stroke for individual events (all distances together), full name for relays. */}}
+{{ $strokes := slice "Freestyle" "Backstroke" "Breaststroke" "Butterfly" "IM" }}
+{{ $groupOf := dict }}
+{{ $groups := slice }}
+{{ range $data.races }}
+  {{ $ev := .event }}
+  {{ $g := $ev }}
+  {{ if not (in $ev "Relay") }}
+    {{ range $strokes }}{{ if in $ev . }}{{ $g = . }}{{ end }}{{ end }}
+  {{ end }}
+  {{ $groupOf = merge $groupOf (dict $ev $g) }}
+  {{ $groups = $groups | append $g }}
+{{ end }}
+{{ $groups = $groups | uniq }}
+{{ $ordered := slice }}
+{{ range $strokes }}{{ if in $groups . }}{{ $ordered = $ordered | append . }}{{ end }}{{ end }}
+{{ range sort $groups }}{{ if not (in $strokes .) }}{{ $ordered = $ordered | append . }}{{ end }}{{ end }}
 
-{{ range $ev := $events }}
-  {{ $rows := where $data.races "event" $ev }}
-  {{/* Find the PR: fastest valid time (supports "m:ss.xx" and "ss.xx"). */}}
-  {{ $best := 0.0 }}
+{{ range $g := $ordered }}
+  {{ $isRelay := in $g "Relay" }}
+  {{ $rows := slice }}
+  {{ range $data.races }}{{ if eq (index $groupOf .event) $g }}{{ $rows = $rows | append . }}{{ end }}{{ end }}
+
+  {{/* Per-row seconds, distance, pace; best time per distance; best pace. */}}
+  {{ $bestBy := dict }}{{ $bestPace := 0.0 }}{{ $worstPace := 0.0 }}{{ $distCount := dict }}
   {{ range $rows }}
+    {{ $d := 25 }}{{ with findRE `[0-9]+Y` .event 1 }}{{ $d = int (strings.TrimSuffix "Y" (index . 0)) }}{{ end }}
+    {{ $k := printf "%d" $d }}
+    {{ $distCount = merge $distCount (dict $k (add (index $distCount $k | default 0) 1)) }}
     {{ if findRE `^[0-9:.]+$` .time }}
       {{ $s := 0.0 }}
       {{ if in .time ":" }}{{ $p := split .time ":" }}{{ $s = add (mul (float (index $p 0)) 60) (float (index $p 1)) }}{{ else }}{{ $s = float .time }}{{ end }}
-      {{ if or (eq $best 0.0) (lt $s $best) }}{{ $best = $s }}{{ end }}
+      {{ $pace := div $s (div (float $d) 25) }}
+      {{ $cur := index $bestBy $k | default 0.0 }}
+      {{ if or (eq $cur 0.0) (lt $s $cur) }}{{ $bestBy = merge $bestBy (dict $k $s) }}{{ end }}
+      {{ if or (eq $bestPace 0.0) (lt $pace $bestPace) }}{{ $bestPace = $pace }}{{ end }}
+      {{ if gt $pace $worstPace }}{{ $worstPace = $pace }}{{ end }}
     {{ end }}
   {{ end }}
 
   <div class="sb-card" style="border: 1px solid #ddd; border-radius: 8px; padding: 12px 16px; margin-bottom: 16px;">
-    {{/* Trend sparkline: oldest -> newest, faster times plotted higher. */}}
-    {{ $secs := slice }}{{ $worst := 0.0 }}
+    {{/* Trend sparkline of avg pace per 25, oldest -> newest, faster = higher. */}}
+    {{ $paces := slice }}
     {{ range sort $rows "date" }}
       {{ if findRE `^[0-9:.]+$` .time }}
+        {{ $d := 25 }}{{ with findRE `[0-9]+Y` .event 1 }}{{ $d = int (strings.TrimSuffix "Y" (index . 0)) }}{{ end }}
         {{ $s := 0.0 }}
         {{ if in .time ":" }}{{ $p := split .time ":" }}{{ $s = add (mul (float (index $p 0)) 60) (float (index $p 1)) }}{{ else }}{{ $s = float .time }}{{ end }}
-        {{ $secs = $secs | append $s }}
-        {{ if gt $s $worst }}{{ $worst = $s }}{{ end }}
+        {{ $paces = $paces | append (div $s (div (float $d) 25)) }}
       {{ end }}
     {{ end }}
     <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; flex-wrap: wrap;">
-      <h4 style="margin: 0;">{{ $ev }}</h4>
-      {{ if ge (len $secs) 2 }}
+      <div>
+        <h4 style="margin: 0;">{{ $g }}</h4>
+        {{ if and (not $isRelay) (gt $bestPace 0.0) }}<small style="color: #2e7d32;">Fastest avg /25: <strong>{{ printf "%.2f" $bestPace }}s</strong></small>{{ end }}
+      </div>
+      {{ if and (not $isRelay) (ge (len $paces) 2) }}
         {{ $w := 160.0 }}{{ $h := 36.0 }}{{ $pad := 4.0 }}
-        {{ $range := sub $worst $best }}{{ if eq $range 0.0 }}{{ $range = 1.0 }}{{ end }}
-        {{ $step := div $w (sub (len $secs) 1) }}
+        {{ $range := sub $worstPace $bestPace }}{{ if eq $range 0.0 }}{{ $range = 1.0 }}{{ end }}
+        {{ $step := div $w (sub (len $paces) 1) }}
         {{ $pts := slice }}
-        {{ range $i, $s := $secs }}
+        {{ range $i, $v := $paces }}
           {{ $x := add $pad (mul $i $step) }}
-          {{ $y := add $pad (mul (div (sub $s $best) $range) (sub $h (mul 2 $pad))) }}
+          {{ $y := add $pad (mul (div (sub $v $bestPace) $range) (sub $h (mul 2 $pad))) }}
           {{ $pts = $pts | append (printf "%.1f,%.1f" $x $y) }}
         {{ end }}
-        {{ $last := index $pts (sub (len $pts) 1) }}
-        {{ $lp := split $last "," }}
-        <svg width="{{ add $w (mul 2 $pad) }}" height="{{ $h }}" viewBox="0 0 {{ add $w (mul 2 $pad) }} {{ $h }}" role="img" aria-label="Time trend, higher is faster">
+        {{ $lp := split (index $pts (sub (len $pts) 1)) "," }}
+        <svg width="{{ add $w (mul 2 $pad) }}" height="{{ $h }}" viewBox="0 0 {{ add $w (mul 2 $pad) }} {{ $h }}" role="img" aria-label="Average pace per 25 yards over time, higher is faster">
           <polyline points="{{ delimit $pts " " }}" fill="none" stroke="#4caf50" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
           {{ range $pts }}{{ $q := split . "," }}<circle cx="{{ index $q 0 }}" cy="{{ index $q 1 }}" r="2.5" fill="#4caf50"/>{{ end }}
           <circle cx="{{ index $lp 0 }}" cy="{{ index $lp 1 }}" r="4" fill="#2e7d32"/>
@@ -107,27 +131,31 @@
         <th>Date</th>
         <th>Meet</th>
         <th>Time</th>
+        {{ if not $isRelay }}<th>Avg /25</th>{{ end }}
         <th class="sb-heat">Heat</th>
         <th>Overall</th>
-        <th>PR Delta</th>
+        <th class="sb-delta">PR Delta</th>
       </tr>
       {{ range $rows }}
+      {{ $d := 25 }}{{ with findRE `[0-9]+Y` .event 1 }}{{ $d = int (strings.TrimSuffix "Y" (index . 0)) }}{{ end }}
+      {{ $k := printf "%d" $d }}
       {{ $s := 0.0 }}
       {{ if findRE `^[0-9:.]+$` .time }}
         {{ if in .time ":" }}{{ $p := split .time ":" }}{{ $s = add (mul (float (index $p 0)) 60) (float (index $p 1)) }}{{ else }}{{ $s = float .time }}{{ end }}
       {{ end }}
-      {{ $isPR := and (gt $s 0.0) (eq $s $best) (gt (len $rows) 1) }}
+      {{ $isPR := and (gt $s 0.0) (eq $s (index $bestBy $k)) (gt (index $distCount $k) 1) }}
       <tr style="border-bottom: 1px solid #ddd;{{ if $isPR }} background: #fff8e1;{{ end }}">
         <td style="padding: 8px 0;"><span class="sb-date-full">{{ .date }}</span><span class="sb-date-short">{{ time.Format "Jan 2" .date }}</span></td>
         <td><small>{{ .meet }}</small>{{ with .video_url }} <a href="{{ . }}" target="_blank" rel="noopener" title="Watch race video">🎥</a>{{ end }}</td>
-        <td class="sb-time" style="font-family: monospace; font-size: 1.1em;">{{ .time }}{{ if not (in .time ":") }}s{{ end }}{{ if $isPR }} ⭐{{ end }}</td>
+        <td class="sb-time" style="font-family: monospace; font-size: 1.1em;">{{ if not $isRelay }}<span class="sb-dist">{{ $d }}Y</span>{{ end }}{{ .time }}{{ if not (in .time ":") }}s{{ end }}{{ if $isPR }} ⭐{{ end }}</td>
+        {{ if not $isRelay }}<td class="sb-pace">{{ if gt $s 0.0 }}{{ printf "%.2f" (div $s (div (float $d) 25)) }}{{ else }}—{{ end }}</td>{{ end }}
         <td class="sb-heat">#{{ .heat_place }}</td>
         <td><strong>#{{ .overall_place }}</strong></td>
         {{ $delta := float .improvement }}
         {{ if eq $delta 0.0 }}
-        <td style="color: #888;">—</td>
+        <td class="sb-delta" style="color: #888;">—</td>
         {{ else }}
-        <td style="color: {{ if lt $delta 0.0 }}green{{ else }}red{{ end }};">
+        <td class="sb-delta" style="color: {{ if lt $delta 0.0 }}green{{ else }}red{{ end }};">
           {{ .improvement }}s
         </td>
         {{ end }}
