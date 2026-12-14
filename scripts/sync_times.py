@@ -79,9 +79,13 @@ def parse_pdf_locally(date, meet_name, pdf_content):
     event_pattern = re.compile(r"Event\s*#\s*(\d+)\s*(.*)", re.IGNORECASE)
     # Match result lines like: "Beyer, Zephyr    21.45SRBY6 :22.45" or "Remy Benko    29.68SRBY1 :31.43 1"
     result_pattern = re.compile(
-        r"^\s*([^0-9]+?)\s+([\d:.]+|NS|DQ|NT)\s*([A-Z]{2,6})(\d+)(?:\s+([\d:.]+|NT))?",
+        # Some meet PDFs (e.g. Jun 6, practice meet) print the swimmer's age right after
+        # the time with no space ("26.167" = 26.16, age 7), so take exactly 2 decimals
+        # and drop any trailing age digits.
+        r"^\s*([^0-9]+?)\s+((?:\d+:)?\d+\.\d{2}|NS|DQ|NT)\d{0,2}\s*([A-Z]{2,6})(\d+)(?:\s+([\d:.]+|NT))?",
         re.IGNORECASE
     )
+    # Match relay headers like: "Strawberry Seals C  1:46.84SRBY4 1:50.08"
     # Match relay headers like: "Strawberry Seals C  1:46.84SRBY4 1:50.08"
     relay_pattern = re.compile(
         r"^\s*([A-Za-z\s]+[A-D])\s+([\d:.]+)\s*([A-Z]{2,6})(\d+)\s+([\d:.]+)",
