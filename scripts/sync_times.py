@@ -105,9 +105,14 @@ def parse_pdf_locally(date, meet_name, pdf_content):
             # 1. Event header check
             ev_match = event_pattern.match(line_str)
             if ev_match:
-                current_event = clean_event_name(ev_match.group(2))
+                # Group by the raw event (number + full name) so that rankings only
+                # compare swimmers in the same gender/age group. clean_event_name()
+                # collapses e.g. all "25Y FREE" events and must only be used for display.
+                raw_name = re.sub(r"\s+", " ", ev_match.group(2)).strip()
+                current_event = f"{ev_match.group(1)}|{raw_name}"
                 if current_event not in events_data:
                     events_data[current_event] = {
+                        "display_name": clean_event_name(raw_name),
                         "individual_times": [],
                         "relay_times": [],
                         "remy_results": []
@@ -183,7 +188,11 @@ def parse_pdf_locally(date, meet_name, pdf_content):
                     })
                     
     races = []
-    for event_name, data in events_data.items():
+    for event_key, data in events_data.items():
+        event_name = data["display_name"]
+        n_entries = len(data["individual_times"]) + len(data["relay_times"])
+        if data["remy_results"] and n_entries > 40:
+            print(f"WARNING: {event_key} has {n_entries} timed entries; overall place may be wrong.")
         for remy_res in data["remy_results"]:
             if remy_res["type"] == "individual":
                 remy_time_sec = time_to_seconds(remy_res["time"])
