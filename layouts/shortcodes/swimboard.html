@@ -82,7 +82,7 @@
       {{ $isPR := and (gt $s 0.0) (eq $s $best) (gt (len $rows) 1) }}
       <tr style="border-bottom: 1px solid #ddd;{{ if $isPR }} background: #fff8e1;{{ end }}">
         <td style="padding: 8px 0;">{{ .date }}</td>
-        <td><small>{{ .meet }}</small></td>
+        <td><small>{{ .meet }}</small>{{ with .video_url }} <a href="{{ . }}" target="_blank" rel="noopener" title="Watch race video">🎥</a>{{ end }}</td>
         <td style="font-family: monospace; font-size: 1.1em;">{{ .time }}{{ if not (in .time ":") }}s{{ end }}{{ if $isPR }} ⭐{{ end }}</td>
         <td>#{{ .heat_place }}</td>
         <td><strong>#{{ .overall_place }}</strong></td>
