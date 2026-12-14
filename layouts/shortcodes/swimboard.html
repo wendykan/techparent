@@ -16,7 +16,8 @@
   }
 </style>
 
-{{ $data := .Site.Data.swimming }}
+{{/* Which data/*.json to show: {{< swimboard data="swimming_oliver" >}}; defaults to Remy's. */}}
+{{ $data := index .Site.Data (.Get "data" | default "swimming") }}
 {{/* Milestone goals: always show the next reachable target instead of 1,000. */}}
 {{ $count := int $data.ribbon_count }}
 {{ $milestones := slice 25 50 100 250 500 1000 }}
