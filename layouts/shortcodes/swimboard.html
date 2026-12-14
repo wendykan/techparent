@@ -1,5 +1,6 @@
 {{ $data := .Site.Data.swimming }}
 {{ $progress := mul (div (float $data.ribbon_count) $data.ribbon_goal) 100 }}
+{{ if gt $progress 100 }}{{ $progress = 100 }}{{ end }}
 
 <div style="background: #f4f4f9; padding: 20px; border-radius: 8px; margin-bottom: 20px;">
   <h2 style="margin-top: 0;">🎀 The Quest for 1,000 Ribbons</h2>
