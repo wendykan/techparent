@@ -335,15 +335,25 @@ if __name__ == "__main__":
             "2026-05-02": ("2026-05-02", "Strawberry Seals @ Terra Linda Orcas"),
             "2026-05-09": ("2026-05-09", "Strawberry Seals @ Marinwood Waterdevils"),
             "2026-05-15": ("2026-05-16", "Strawberry Seals vs Swimarin Sharks"), # meet was May 16
+            "2026-05-30": ("2026-05-30", "Rolling Hills Stingrays @ Strawberry Seals"),
+            "2026-06-06": ("2026-06-06", "Strawberry Seals @ Sleepy Hollow Sea Lions"),
+            "2026-06-13": ("2026-06-13", "Tidalwaves @ Strawberry Seals"),
+            "2026-06-14": ("2026-06-14", "Marin Swim League All Stars"),
+            "2026-06-20": ("2026-06-20", "Strawberry Seals @ Scott Valley Sea Serpents"),
         }
         
-        inferred_date = "2026-05-16"
-        meet_name = "Strawberry Seals vs Swimarin Sharks"
+        inferred_date = None
+        meet_name = None
         for pattern, (d, m) in date_map.items():
             if pattern in pdf_url:
                 inferred_date = d
                 meet_name = m
                 break
+        if inferred_date is None:
+            # Previously this silently defaulted to the May 16 meet, so every new
+            # meet was mislabeled and then dropped as a duplicate. Skip loudly instead.
+            print(f"WARNING: no date_map entry for {pdf_url}; add it to date_map. Skipping.")
+            continue
                 
         print(f"\nProcessing {pdf_url} (Meet Date: {inferred_date})...")
         pdf_response = requests.get(pdf_url, headers={'User-Agent': 'Mozilla/5.0'})
